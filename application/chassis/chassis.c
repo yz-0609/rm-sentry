@@ -291,19 +291,13 @@ void ChassisTask()
 #endif // CHASSIS_BOARD
 
     SetPowerLimit(referee_data->GameRobotState.chassis_power_limit);//设置功率限制
-    if (chassis_cmd_recv.chassis_mode == CHASSIS_ZERO_FORCE)
+    const uint8_t stopped = chassis_cmd_recv.chassis_mode == CHASSIS_ZERO_FORCE;
+    if (stopped)
     { // 如果出现重要模块离线或遥控器设置为急停,让电机停止
         DJIMotorStop(motor_lf);
         DJIMotorStop(motor_rf);
         DJIMotorStop(motor_lb);
         DJIMotorStop(motor_rb);
-    }
-    else
-    { // 正常工作
-        DJIMotorEnable(motor_lf);
-        DJIMotorEnable(motor_rf);
-        DJIMotorEnable(motor_lb);
-        DJIMotorEnable(motor_rb);
     }
 
     // 根据控制模式设定旋转速度
@@ -355,6 +349,13 @@ void ChassisTask()
 
     // 根据裁判系统的反馈数据和电容数据对输出限幅并设定闭环参考值
     LimitChassisOutput();
+    if (!stopped)
+    {
+        DJIMotorEnable(motor_lf);
+        DJIMotorEnable(motor_rf);
+        DJIMotorEnable(motor_lb);
+        DJIMotorEnable(motor_rb);
+    }
 
     // 根据电机的反馈速度和IMU(如果有)计算真实速度
     EstimateSpeed();

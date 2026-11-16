@@ -49,8 +49,8 @@ static void IMUPWMSet(uint16_t pwm)
  */
 static void IMU_Temperature_Ctrl(void)
 {
-    PIDCalculate(&TempCtrl, BMI088.Temperature, RefTemp);
-    IMUPWMSet(float_constrain(float_rounding(TempCtrl.Output), 0, UINT32_MAX));
+    const float output = PIDCalculateWithMinOutput(&TempCtrl, BMI088.Temperature, RefTemp, 0.0f);
+    IMUPWMSet((uint16_t)float_rounding(output));
 }
 
 // 使用加速度计的数据初始化Roll和Pitch,而Yaw置0,这样可以避免在初始时候的姿态估计误差
@@ -113,7 +113,8 @@ attitude_t *INS_Init(void)
                                 .Kp = 1000,
                                 .Ki = 20,
                                 .Kd = 0,
-                                .Improve = 0x01}; // enable integratiaon limit
+                                .Improve = PID_Integral_Limit,
+                                .MaxDeltaT = 0.04f}; // 温控每两个 INS 周期运行一次
     PIDInit(&TempCtrl, &config);
 
     // noise of accel is relatively big and of high freq,thus lpf is used

@@ -224,12 +224,35 @@ void DJIMotorChangeFeed(DJIMotorInstance *motor, Closeloop_Type_e loop, Feedback
 
 void DJIMotorStop(DJIMotorInstance *motor)
 {
+    uint32_t irq_state = __get_PRIMASK();
+    __disable_irq();
     motor->stop_flag = MOTOR_STOP;
+    motor->pid_reset_pending = 1;
+    __set_PRIMASK(irq_state);
 }
 
 void DJIMotorEnable(DJIMotorInstance *motor)
 {
     motor->stop_flag = MOTOR_ENALBED;
+}
+
+uint8_t DJIMotorPrepareControl(DJIMotorInstance *motor)
+{
+    uint32_t irq_state = __get_PRIMASK();
+    __disable_irq();
+    uint8_t enabled = motor->stop_flag == MOTOR_ENALBED;
+    uint8_t reset_pending = enabled && motor->pid_reset_pending;
+    if (reset_pending)
+        motor->pid_reset_pending = 0;
+    __set_PRIMASK(irq_state);
+
+    if (reset_pending)
+    {
+        PIDReset(&motor->motor_controller.angle_PID);
+        PIDReset(&motor->motor_controller.speed_PID);
+        PIDReset(&motor->motor_controller.current_PID);
+    }
+    return enabled;
 }
 
 /* 修改电机的实际闭环对象 */
@@ -248,7 +271,6 @@ void DJIMotorSetRef(DJIMotorInstance *motor, float ref)
 void DJIMotorControl()
 {
     // 直接保存一次指针引用从而减小访存的开销,同样可以提高可读性
-    uint8_t group, num; // 电机组号和组内编号
     int16_t set;        // 电机控制CAN发送设定值
     DJIMotorInstance *motor;
     Motor_Control_Setting_s *motor_setting; // 电机控制参数
@@ -260,6 +282,13 @@ void DJIMotorControl()
     for (size_t i = 0; i < idx; ++i)
     { // 减小访存开销,先保存指针引用
         motor = dji_motor_instance[i];
+        uint8_t *tx_slot = sender_assignment[motor->sender_group].tx_buff + 2 * motor->message_num;
+        if (!DJIMotorPrepareControl(motor))
+        {
+            memset(tx_slot, 0, sizeof(uint16_t));
+            continue;
+        }
+
         motor_setting = &motor->motor_settings;
         motor_controller = &motor->motor_controller;
         measure = &motor->measure;
@@ -309,14 +338,10 @@ void DJIMotorControl()
         set = (int16_t)pid_ref;
 
         // 分组填入发送数据
-        group = motor->sender_group;   //在MotorSenderGrouping函数被设置
-        num = motor->message_num;
-        sender_assignment[group].tx_buff[2 * num] = (uint8_t)(set >> 8);         // 低八位
-        sender_assignment[group].tx_buff[2 * num + 1] = (uint8_t)(set & 0x00ff); // 高八位
-
-        // 若该电机处于停止状态,直接将buff置零
-        if (motor->stop_flag == MOTOR_STOP)
-            memset(sender_assignment[group].tx_buff + 2 * num, 0, sizeof(uint16_t));
+        tx_slot[0] = (uint8_t)(set >> 8);
+        tx_slot[1] = (uint8_t)(set & 0x00ff);
+        if (!DJIMotorOutputEnabled(motor))
+            memset(tx_slot, 0, sizeof(uint16_t));
     }
 
     // 遍历flag,检查是否要发送这一帧报文

@@ -56,9 +56,10 @@ typedef struct
     // 分组发送设置
     uint8_t sender_group;
     uint8_t message_num;
+    volatile uint8_t pid_reset_pending; // 电机任务在恢复运行时处理停机事件
 
     Motor_Type_e motor_type;        // 电机类型
-    Motor_Working_Type_e stop_flag; // 启停标志
+    volatile Motor_Working_Type_e stop_flag; // 启停标志
 
     DaemonInstance* daemon;
     uint32_t feed_cnt;
@@ -105,6 +106,15 @@ void DJIMotorChangeFeed(DJIMotorInstance *motor, Closeloop_Type_e loop, Feedback
  * @brief 该函数被motor_task调用运行在rtos上,motor_stask内通过osDelay()确定控制频率
  */
 void DJIMotorControl();
+
+/** 在电机任务中调用，处理待复位的 PID 并返回本轮是否计算控制量。 */
+uint8_t DJIMotorPrepareControl(DJIMotorInstance *motor);
+
+/** 写入控制输出前检查本轮计算期间是否收到新的停机事件。 */
+static inline uint8_t DJIMotorOutputEnabled(const DJIMotorInstance *motor)
+{
+    return motor->stop_flag == MOTOR_ENALBED && !motor->pid_reset_pending;
+}
 
 /**
  * @brief 停止电机,注意不是将设定值设为零,而是直接给电机发送的电流值置零

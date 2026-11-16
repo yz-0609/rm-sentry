@@ -70,6 +70,7 @@ typedef struct
     float CoefB;             // 变速积分 ITerm = Err*((A-abs(err)+B)/A)  when B<|err|<A+B
     float Output_LPF_RC;     // 输出滤波器 RC = 1/omegac
     float Derivative_LPF_RC; // 微分滤波器系数
+    float MaxDeltaT;        // I/D 更新允许的最大采样间隔，单位秒
 
     //-----------------------------------
     // for calculating
@@ -92,6 +93,7 @@ typedef struct
 
     uint32_t DWT_CNT;
     float dt;
+    uint8_t HasPreviousSample;
 
     PID_ErrorHandler_t ERRORHandler;
 } PIDInstance;
@@ -113,6 +115,7 @@ typedef struct // config parameter
     float CoefB;         // ITerm = Err*((A-abs(err)+B)/A)  when B<|err|<A+B
     float Output_LPF_RC; // RC = 1/omegac
     float Derivative_LPF_RC;
+    float MaxDeltaT;    // 单位秒，0 使用默认值 0.02 s
 } PID_Init_Config_s;
 
 /**
@@ -123,6 +126,9 @@ typedef struct // config parameter
  */
 void PIDInit(PIDInstance *pid, PID_Init_Config_s *config);
 
+/** @brief 清除积分和采样历史，保留 PID 配置 */
+void PIDReset(PIDInstance *pid);
+
 /**
  * @brief 计算PID输出
  *
@@ -132,6 +138,8 @@ void PIDInit(PIDInstance *pid, PID_Init_Config_s *config);
  * @return float  PID计算输出
  */
 float PIDCalculate(PIDInstance *pid, float measure, float ref);
+/** @brief 使用指定输出下限和 pid->MaxOut 进行抗饱和与输出限幅 */
+float PIDCalculateWithMinOutput(PIDInstance *pid, float measure, float ref, float min_output);
 float PIDCalculate_angle(PIDInstance *pid, float measure, float ref);
 
 #endif

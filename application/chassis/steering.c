@@ -26,7 +26,6 @@ static uint32_t steering_last_command_ms;
 static uint8_t steering_initialized;
 static uint8_t steering_have_command;
 static uint8_t steering_have_angles;
-static uint8_t steering_running;
 
 static float SteeringWrapDeg(float angle)
 {
@@ -258,7 +257,6 @@ void SteeringStop(void)
         DJIMotorStop(steering_drive[i]);
         DJIMotorStop(steering_turn[i]);
     }
-    steering_running = 0;
     /* 重启或离线恢复后用实际舵角重新建立零速保持目标。 */
     steering_have_angles = 0;
     __set_PRIMASK(irq_state);
@@ -376,28 +374,17 @@ static uint8_t SteeringCommandVelocity(float *vx, float *vy, float *wz)
 
 static void SteeringApply(const SteeringWheelTarget_s target[STEERING_WHEEL_COUNT])
 {
-    /* 电机任务也会访问 PID 和参考值，更新期间禁止调度打断。 */
+    /* 成组更新参考值和使能状态，避免电机任务读到部分更新。 */
     uint32_t irq_state = __get_PRIMASK();
     __disable_irq();
     for (uint32_t i = 0; i < STEERING_WHEEL_COUNT; ++i)
     {
-        if (!steering_running)
-        {
-            /* 原驱动在 STOP 时仍算 PID，恢复前清除停机期间的积分。 */
-            PIDInit(&steering_drive[i]->motor_controller.speed_PID,
-                    &steering_config.drive_speed_pid);
-            PIDInit(&steering_turn[i]->motor_controller.angle_PID,
-                    &steering_config.steer_angle_pid);
-            PIDInit(&steering_turn[i]->motor_controller.speed_PID,
-                    &steering_config.steer_speed_pid);
-        }
         DJIMotorSetRef(steering_drive[i], target[i].drive_rpm);
         DJIMotorSetRef(steering_turn[i], target[i].steer_motor_deg);
         steering_held_deg[i] = target[i].steer_motor_deg;
         DJIMotorEnable(steering_drive[i]);
         DJIMotorEnable(steering_turn[i]);
     }
-    steering_running = 1;
     __set_PRIMASK(irq_state);
 }
 

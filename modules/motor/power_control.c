@@ -243,6 +243,7 @@ void PowerControl()
 	float k2 = 1.453e-07;					 
 	float constant = 4.081f;
     float scaled_give_power[4] = {0};
+    uint8_t has_power_request[4] = {0};
 
     static uint16_t supercap_send_cnt = 0;
 
@@ -288,6 +289,14 @@ void PowerControl()
     for (size_t i = 0; i < idx; ++i) // idx实际上是4个
     {                                // 减小访存开销,先保存指针引用
         motor = dji_motor_instance[i];
+        initial_torque[i] = 0.0f;
+        initial_give_power[i] = 0.0f;
+        if (!DJIMotorPrepareControl(motor))
+        {
+            power_control_out[i] = 0.0f;
+            continue;
+        }
+
         motor_setting = &motor->motor_settings;
         motor_controller = &motor->motor_controller;
         measure = &motor->measure;
@@ -316,6 +325,7 @@ void PowerControl()
             B = k2 * pid_measure * pid_measure;
             C = toque_coefficient * pid_measure * initial_torque[i] ;
             initial_give_power[i] = A + B + C + constant;
+            has_power_request[i] = 1;
         }
 
         if (motor_setting->feedback_reverse_flag == FEEDBACK_DIRECTION_REVERSE)
@@ -326,7 +336,7 @@ void PowerControl()
     }
     for (uint8_t i = 0; i < idx; i++)
     {
-        if (initial_give_power[i] < 0)
+        if (!has_power_request[i] || !DJIMotorOutputEnabled(dji_motor_instance[i]) || initial_give_power[i] < 0)
         {
             continue;
         }
@@ -343,12 +353,12 @@ void PowerControl()
         
         for (uint8_t i = 0; i < idx; ++i)
         {
-            if (initial_give_power[i] < 0) 
-                continue; // 发电状态不缩放
+            motor = dji_motor_instance[i];
+            if (!has_power_request[i] || !DJIMotorOutputEnabled(motor) || initial_give_power[i] < 0)
+                continue; // 只缩放本轮有非负功率请求的运行电机
             
             scaled_give_power[i] = initial_give_power[i] * power_scale; 
             
-            motor = dji_motor_instance[i];
             float speed_rpm = motor->measure.speed_aps / 6.0f;
 
             // 解二次方程以逆推缩放后应给出的 PID out
@@ -400,8 +410,7 @@ void PowerControl()
         sender_assignment[group].tx_buff[2 * num] = (uint8_t)(set >> 8);         // 低八位
         sender_assignment[group].tx_buff[2 * num + 1] = (uint8_t)(set & 0x00ff); // 高八位
 
-        // 若该电机处于停止状态,直接将buff置零
-        if (motor->stop_flag == MOTOR_STOP)
+        if (!DJIMotorOutputEnabled(motor))
             memset(sender_assignment[group].tx_buff + 2 * num, 0, sizeof(uint16_t));
     }
 
