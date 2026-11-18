@@ -462,10 +462,10 @@ static void robot_mode_transition(RobotControlMode_e next_mode)
         return;
     }
 
-    if (judge_zero_force_mode(next_mode))
+    if (judge_zero_force_mode(next_mode))   //判断是否云台应无力
     {
-        gimbal_yaw_realign_required = 1;
-        is_init = 0;
+        gimbal_yaw_realign_required = 1; // 标记云台yaw目标需要重新对齐
+        is_init = 0;                     // 重置哨兵巡查初始化状态
         pitch_dir = 1;
     }
     else
@@ -505,99 +505,6 @@ static void vision_off_deal(uint8_t chassis_coordinate_mode)
 
 
 
-
-
-
-
-/***************************************************************************************************/
-/**
- * @brief 根据遥控器摇杆输入更新手动底盘速度和云台目标角度
- */
-static void UpdateRCInput(void)
-{
-    chassis_cmd_send.vy = 7.0f * (float)rc_data[TEMP].rc.rocker_r_;
-    chassis_cmd_send.vx = -7.0f * (float)rc_data[TEMP].rc.rocker_r1;
-    gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
-    gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
-
-    if (gimbal_cmd_send.pitch >= 25.0f)
-    {
-        gimbal_cmd_send.pitch = 25.0f;
-    }
-    if (gimbal_cmd_send.pitch <= -25.0f)
-    {
-        gimbal_cmd_send.pitch = -25.0f;
-    }
-}
-
-/**
- * @brief 根据视觉目标更新云台角度，目标丢失时执行哨兵巡查
- *
- * @param pitch_max 云台pitch目标上限，单位为度
- * @param pitch_min 云台pitch目标下限，单位为度
- */
-static void UpdateVisionGimbal(float pitch_max, float pitch_min)
-{
-    //云台
-    if (vision_recv_data->cmd.data.tracking.tracking == 1)
-    {
-        float vision_yaw = -(vision_recv_data->cmd.data.gimbal.yaw * 180.0f / 3.14515926f + 0.65f); //-right
-        //对角度进行处理,保证连续性,适应反馈角度的计圈方式
-        Sentry_Init_Yaw = gimbal_cmd_send.yaw = yaw_angle_deal(vision_yaw, -gimbal_fetch_data.gimbal_imu_data.YawTotalAngle);
-        Sentry_Init_Pitch = gimbal_cmd_send.pitch = -(vision_recv_data->cmd.data.gimbal.pitch * 180.0f / 3.14515926f - 16.5f); //-up16.5 degrees compensation
-        is_init = 0; // 确保丢失目标后，巡查模式能以最后记录的追踪位置为中心重新开始
-    }
-    else
-    {
-        sentry_patrol(Sentry_Init_Pitch, Sentry_Init_Yaw); //哨兵巡查，传入初始pitch和yaw
-    }
-
-    if (gimbal_cmd_send.pitch >= pitch_max)
-    {
-        gimbal_cmd_send.pitch = pitch_max;
-    }
-    if (gimbal_cmd_send.pitch <= pitch_min)
-    {
-        gimbal_cmd_send.pitch = pitch_min;
-    }
-}
-
-/**
- * @brief 根据视觉发射命令更新摩擦轮和拨弹轮状态
- */
-static void UpdateVisionShooter(void)
-{
-    //摩擦轮
-    if (vision_recv_data->cmd.data.shoot.fric_on)
-    {
-        shoot_cmd_send.friction_mode = FRICTION_ON;
-    }
-    else
-    {
-        shoot_cmd_send.friction_mode = FRICTION_OFF;
-    }
-
-    //拨蛋轮
-    if (vision_recv_data->cmd.data.shoot.fire)
-    {
-        shoot_cmd_send.load_mode = LOAD_BURSTFIRE;
-    }
-    else
-    {
-        shoot_cmd_send.load_mode = LOAD_STOP;
-    }
-}
-/***************************************************************************************************/
-
-
-
-
-
-
-
-
-
-
 /***************************************************************************************************/
 //-----------比赛模式------------//
 /**
@@ -620,7 +527,29 @@ static void RunCompetitionMode(uint8_t vision_cmd_online)
     gimbal_cmd_send.gimbal_mode = GIMBAL_GYRO_MODE;
     shoot_cmd_send.load_mode = LOAD_STOP;
 
-    UpdateVisionGimbal(25.0f, -35.0f);
+
+    //云台
+    if (vision_recv_data->cmd.data.tracking.tracking == 1)
+    {
+        float vision_yaw = -(vision_recv_data->cmd.data.gimbal.yaw * 180.0f / 3.14515926f + 0.65f); //-right
+        //对角度进行处理,保证连续性,适应反馈角度的计圈方式
+        Sentry_Init_Yaw = gimbal_cmd_send.yaw = yaw_angle_deal(vision_yaw, -gimbal_fetch_data.gimbal_imu_data.YawTotalAngle);
+        Sentry_Init_Pitch = gimbal_cmd_send.pitch = -(vision_recv_data->cmd.data.gimbal.pitch * 180.0f / 3.14515926f - 16.5f); //-up16.5 degrees compensation
+        is_init = 0; // 确保丢失目标后，巡查模式能以最后记录的追踪位置为中心重新开始
+    }
+    else
+    {
+        sentry_patrol(Sentry_Init_Pitch, Sentry_Init_Yaw); //哨兵巡查，传入初始pitch和yaw
+    }
+
+    if (gimbal_cmd_send.pitch >= 25.0f)
+    {
+        gimbal_cmd_send.pitch = 25.0f;
+    }
+    if (gimbal_cmd_send.pitch <= -35.0f)
+    {
+        gimbal_cmd_send.pitch = -35.0f;
+    }
 
     //底盘
     chassis_cmd_send.vy = 1400.0f * (float)vision_recv_data->cmd.data.speed_vector.vy;    //1300
@@ -630,7 +559,27 @@ static void RunCompetitionMode(uint8_t vision_cmd_online)
 
     // chassis_cmd_send.chassis_spin_speed = 10.0f;
 
-    UpdateVisionShooter();
+    //发射机构
+
+    //摩擦轮
+    if (vision_recv_data->cmd.data.shoot.fric_on)
+    {
+        shoot_cmd_send.friction_mode = FRICTION_ON;
+    }
+    else
+    {
+        shoot_cmd_send.friction_mode = FRICTION_OFF;
+    }
+
+    //拨蛋轮
+    if (vision_recv_data->cmd.data.shoot.fire)
+    {
+        shoot_cmd_send.load_mode = LOAD_BURSTFIRE;
+    }
+    else
+    {
+        shoot_cmd_send.load_mode = LOAD_STOP;
+    }
 }
 
 //-----------云台打弹模式------------//
@@ -653,9 +602,53 @@ static void RunGimbalFireMode(uint8_t vision_cmd_online)
     gimbal_cmd_send.gimbal_mode = GIMBAL_GYRO_MODE;
     shoot_cmd_send.load_mode = LOAD_STOP;
 
-    UpdateVisionGimbal(35.0f, -35.0f);
+
+    //云台
+    if (vision_recv_data->cmd.data.tracking.tracking == 1)
+    {
+        float vision_yaw = -(vision_recv_data->cmd.data.gimbal.yaw * 180.0f / 3.14515926f + 0.65f); //-right
+        //对角度进行处理,保证连续性,适应反馈角度的计圈方式
+        Sentry_Init_Yaw = gimbal_cmd_send.yaw = yaw_angle_deal(vision_yaw, -gimbal_fetch_data.gimbal_imu_data.YawTotalAngle);
+        Sentry_Init_Pitch = gimbal_cmd_send.pitch = -(vision_recv_data->cmd.data.gimbal.pitch * 180.0f / 3.14515926f - 16.5f); //-up16.5 degrees compensation
+        is_init = 0; // 确保丢失目标后，巡查模式能以最后记录的追踪位置为中心重新开始
+    }
+    else
+    {
+        sentry_patrol(Sentry_Init_Pitch, Sentry_Init_Yaw); //哨兵巡查，传入初始pitch和yaw
+    }
+
+    if (gimbal_cmd_send.pitch >= 35.0f)
+    {
+        gimbal_cmd_send.pitch = 35.0f;
+    }
+    if (gimbal_cmd_send.pitch <= -35.0f)
+    {
+        gimbal_cmd_send.pitch = -35.0f;
+    }
+
     // chassis_cmd_send.chassis_spin_speed = 10.0f;
-    UpdateVisionShooter();
+
+    //发射机构
+    //摩擦轮
+    if (vision_recv_data->cmd.data.shoot.fric_on)
+    {
+        shoot_cmd_send.friction_mode = FRICTION_ON;
+    }
+    else
+    {
+        shoot_cmd_send.friction_mode = FRICTION_OFF;
+    }
+
+    //拨蛋轮
+    if (vision_recv_data->cmd.data.shoot.fire)
+    {
+        shoot_cmd_send.load_mode = LOAD_BURSTFIRE;
+    }
+    else
+    {
+        shoot_cmd_send.load_mode = LOAD_STOP;
+    }
+
 }
 
 //-----------移动模式--------------//
@@ -668,7 +661,21 @@ static void RunMoveMode(void)
     chassis_cmd_send.chassis_mode = CHASSIS_FOLLOW_GIMBAL_YAW;
     shoot_cmd_send.shoot_mode = SHOOT_OFF;
     chassis_cmd_send.mode = 2;
-    UpdateRCInput();
+
+    chassis_cmd_send.vy = 7.0f * (float)rc_data[TEMP].rc.rocker_r_;
+    chassis_cmd_send.vx = -7.0f * (float)rc_data[TEMP].rc.rocker_r1;
+    gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
+    gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
+
+    if (gimbal_cmd_send.pitch >= 25.0f)
+    {
+        gimbal_cmd_send.pitch = 25.0f;
+    }
+    if (gimbal_cmd_send.pitch <= -25.0f)
+    {
+        gimbal_cmd_send.pitch = -25.0f;
+    }
+
 }
 
 //-----------小陀螺模式------------//
@@ -682,7 +689,21 @@ static void RunSpinMode(void)
     shoot_cmd_send.shoot_mode = SHOOT_OFF;
     chassis_cmd_send.chassis_spin_speed = 14.0f;
     chassis_cmd_send.mode = 2;
-    UpdateRCInput();
+
+    chassis_cmd_send.vy = 7.0f * (float)rc_data[TEMP].rc.rocker_r_;
+    chassis_cmd_send.vx = -7.0f * (float)rc_data[TEMP].rc.rocker_r1;
+    gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
+    gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
+
+    if (gimbal_cmd_send.pitch >= 25.0f)
+    {
+        gimbal_cmd_send.pitch = 25.0f;
+    }
+    if (gimbal_cmd_send.pitch <= -25.0f)
+    {
+        gimbal_cmd_send.pitch = -25.0f;
+    }
+
 }
 
 //-----------摩擦轮单开模式------------//
@@ -697,7 +718,21 @@ static void RunFrictionOnlyMode(void)
     shoot_cmd_send.friction_mode = FRICTION_ON;
     shoot_cmd_send.load_mode = LOAD_STOP;
     chassis_cmd_send.mode = 2;
-    UpdateRCInput();
+
+    chassis_cmd_send.vy = 7.0f * (float)rc_data[TEMP].rc.rocker_r_;
+    chassis_cmd_send.vx = -7.0f * (float)rc_data[TEMP].rc.rocker_r1;
+    gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
+    gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
+
+    if (gimbal_cmd_send.pitch >= 25.0f)
+    {
+        gimbal_cmd_send.pitch = 25.0f;
+    }
+    if (gimbal_cmd_send.pitch <= -25.0f)
+    {
+        gimbal_cmd_send.pitch = -25.0f;
+    }
+
 }
 
 //-----------打弹模式------------//
@@ -712,7 +747,21 @@ static void RunFireMode(void)
     shoot_cmd_send.friction_mode = FRICTION_ON;
     shoot_cmd_send.load_mode = LOAD_BURSTFIRE;
     chassis_cmd_send.mode = 2;
-    UpdateRCInput();
+
+    chassis_cmd_send.vy = 7.0f * (float)rc_data[TEMP].rc.rocker_r_;
+    chassis_cmd_send.vx = -7.0f * (float)rc_data[TEMP].rc.rocker_r1;
+    gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
+    gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
+
+    if (gimbal_cmd_send.pitch >= 25.0f)
+    {
+        gimbal_cmd_send.pitch = 25.0f;
+    }
+    if (gimbal_cmd_send.pitch <= -25.0f)
+    {
+        gimbal_cmd_send.pitch = -25.0f;
+    }
+
 }
 /***************************************************************************************************/
 
@@ -786,21 +835,20 @@ static void RunRobotControlMode(RobotControlMode_e mode, uint8_t vision_cmd_onli
 static void RemoteControlSet()
 {
 
-    uint8_t vision_cmd_online = VisionCmdIsOnline();
+    uint8_t vision_cmd_online = VisionCmdIsOnline();  //上位机通信在线标志
 
 
     //模式选择
-    RobotControlMode_e next_mode = robot_mode_choose(rc_data[TEMP].rc.switch_left,
-                                                   rc_data[TEMP].rc.switch_right);
-    robot_mode_transition(next_mode);
-    reset_control_outputs();
+    RobotControlMode_e next_mode = robot_mode_choose(rc_data[TEMP].rc.switch_left,rc_data[TEMP].rc.switch_right);  //根据遥控器左右开关选择模式
+    robot_mode_transition(next_mode);     //无力状态切换后重新对齐控制标志，赋值current_control_mode
+    reset_control_outputs();      //清理控制值
 
     // 急停期间冻结巡查和手动目标更新，恢复后再执行yaw无扰对齐
     if (robot_state == ROBOT_STOP)
     {
         return;
     }
-
+    // 退出无力模式后，若重对齐标志置位，则重新对齐 yaw 目标和巡查起点
     if (!judge_zero_force_mode(current_control_mode) && gimbal_yaw_realign_required)
     {
         if (!zero_force_feedback())
@@ -809,7 +857,7 @@ static void RemoteControlSet()
         }
         gimbal_yaw_realign_required = 0;
     }
-
+    //模式状态机
     RunRobotControlMode(current_control_mode, vision_cmd_online);
 
 
