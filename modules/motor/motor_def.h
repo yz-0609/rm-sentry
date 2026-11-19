@@ -132,6 +132,7 @@ typedef struct
     Motor_Controller_Init_s controller_param_init_config;   //控制器参数包括PID参数，角度，角速度反馈指针前馈指针等
     Motor_Control_Setting_s controller_setting_init_config;
     Motor_Type_e motor_type;
+    uint8_t use_current_frame; // 仅GM6020生效: 1=控制报文走0x1FE电流帧(仅CAN2,ID 1-4), 0=默认0x1FF电压帧
     CAN_Init_Config_s can_init_config;
 } Motor_Init_Config_s;
 

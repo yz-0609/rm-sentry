@@ -47,7 +47,7 @@ void GimbalInit()
             .angle_PID = {
                 .Kp = 1.0, // 1.0  
                 .Ki = 0,
-                .Kd = 1.2, // 1.2
+                .Kd = 0.0, // 1.2
                 .DeadBand = 0,//0.1
                 .Improve = PID_Integral_Limit | PID_Derivative_On_Measurement, //,//PID_IMPROVE_NONE//PID_Trapezoid_Intergral |
                 .IntegralLimit = 200,
@@ -55,12 +55,12 @@ void GimbalInit()
                 .MaxOut = 400,
             },
             .speed_PID = {
-                .Kp = 1550,  // 1550
+                .Kp = 1400,  // 1550
                 .Ki = 45, // 45
                 .Kd = 0,
                 .Improve = PID_Integral_Limit | PID_Derivative_On_Measurement,//PID_Trapezoid_Intergral |PID_IMPROVE_NONE,// 
                 .IntegralLimit = 10000,
-                .MaxOut = 30000,
+                .MaxOut = 16384,
             },
             .other_angle_feedback_ptr = &gimba_IMU_data->YawTotalAngle,   //YAW电机的角度反馈和速度反馈设为来自IMU
 
@@ -78,7 +78,9 @@ void GimbalInit()
             // .close_loop_type = ANGLE_LOOP,
             .motor_reverse_flag = MOTOR_DIRECTION_REVERSE,
         },
-        .motor_type = GM6020};
+        .motor_type = GM6020,
+        .use_current_frame = 1, // 控制报文走CAN2 0x1FE电流帧
+    };
     // PITCH
     Motor_Init_Config_s pitch_config = {
         .can_init_config = {
@@ -92,7 +94,7 @@ void GimbalInit()
                 .Kd = 100,//150
                 .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
                 .IntegralLimit = 200,
-                .MaxOut = 30000,
+                .MaxOut = 16384,
             },
             .speed_PID = {
                 .Kp = 1700,  // 6500
@@ -100,7 +102,7 @@ void GimbalInit()
                 .Kd = 0,   // 0
                 .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
                 .IntegralLimit = 10000,   //2500
-                .MaxOut = 30000,
+                .MaxOut = 16384,
             },
             .other_angle_feedback_ptr = &gimba_IMU_data->Pitch,
             // 还需要增加角速度额外反馈指针,注意方向,ins_task.md中有c板的bodyframe坐标系说明
@@ -117,6 +119,7 @@ void GimbalInit()
             .motor_reverse_flag = MOTOR_DIRECTION_REVERSE,
         },
         .motor_type = GM6020,
+        .use_current_frame = 1, // 控制报文走CAN2 0x1FE电流帧
     };
     //电机对total_angle闭环,上电时为零,会保持静止,收到遥控器数据再动
     yaw_motor = DJIMotorInit(&yaw_config);

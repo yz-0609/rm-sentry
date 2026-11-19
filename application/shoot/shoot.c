@@ -68,7 +68,7 @@ void ShootInit()
     
 
     friction_config.can_init_config.can_handle=&hcan2;
-    friction_config.can_init_config.tx_id = 7; // 左摩擦轮,改txid和方向就行
+    friction_config.can_init_config.tx_id = 3; // 左摩擦轮,改txid和方向就行  7
     friction_config.controller_setting_init_config.motor_reverse_flag = MOTOR_DIRECTION_REVERSE;
     friction_l = DJIMotorInit(&friction_config);
 

@@ -28,5 +28,7 @@
         "ozone",
         "orbit"
     ],
-    "orbit.defaultProgram": "d:\\Users\\lenovo\\Desktop\\sentry\\sentry_code\\build\\basic_framework.elf"
+    "orbit.defaultProgram": "d:\\Users\\lenovo\\Desktop\\sentry\\sentry_code\\build\\basic_framework.elf",
+    "orbit.automation.enabled": true,
+    "orbit.automation.allowedScopes": ["read"]
 }
