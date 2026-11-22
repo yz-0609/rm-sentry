@@ -2,6 +2,11 @@
 #include "general_def.h"
 #include "bsp_dwt.h"
 #include "bsp_log.h"
+#include <math.h>
+
+#define GM6020_CURRENT_MAX_CMD 16384.0f
+
+enum { GM6020_CURRENT_SENDER_GROUP = 6 };
 
 static uint8_t idx = 0; // register idx,是该文件的全局电机索引,在注册时使用
 /* DJI电机的实例,此处仅保存指针,内存的分配将通过电机实例初始化时通过malloc()进行 */
@@ -31,7 +36,7 @@ static CANInstance sender_assignment[7] = {
     [4] = {.can_handle = &hcan2, .txconf.StdId = 0x200, .txconf.IDE = CAN_ID_STD, .txconf.RTR = CAN_RTR_DATA, .txconf.DLC = 0x08, .tx_buff = {0}},
     [5] = {.can_handle = &hcan2, .txconf.StdId = 0x2ff, .txconf.IDE = CAN_ID_STD, .txconf.RTR = CAN_RTR_DATA, .txconf.DLC = 0x08, .tx_buff = {0}},
     // GM6020电流帧(CAN2), 仅当电机配置了 use_current_frame 时才使用
-    [6] = {.can_handle = &hcan2, .txconf.StdId = 0x1fe, .txconf.IDE = CAN_ID_STD, .txconf.RTR = CAN_RTR_DATA, .txconf.DLC = 0x08, .tx_buff = {0}},
+    [GM6020_CURRENT_SENDER_GROUP] = {.can_handle = &hcan2, .txconf.StdId = 0x1fe, .txconf.IDE = CAN_ID_STD, .txconf.RTR = CAN_RTR_DATA, .txconf.DLC = 0x08, .tx_buff = {0}},
 };
 
 /**
@@ -96,7 +101,7 @@ static void MotorSenderGrouping(DJIMotorInstance *motor, CAN_Init_Config_s *conf
         {
             motor_send_num = motor_id;
             // CAN2上的GM6020可选走0x1FE电流帧,把0x1FF让给总线上的其它6020(如舵向电机)
-            motor_grouping = config->can_handle == &hcan1 ? 0 : (use_current_frame ? 6 : 3);
+            motor_grouping = config->can_handle == &hcan1 ? 0 : (use_current_frame ? GM6020_CURRENT_SENDER_GROUP : 3);
         }
         else
         {
@@ -336,6 +341,14 @@ void DJIMotorControl()
 
         if (motor_setting->feedback_reverse_flag == FEEDBACK_DIRECTION_REVERSE)
             pid_ref *= -1;
+
+        // 电流 PID 或前馈叠加后的最终给定必须符合 GM6020 电流帧范围。
+        if (motor->sender_group == GM6020_CURRENT_SENDER_GROUP)
+        {
+            if (!isfinite(pid_ref))
+                pid_ref = 0.0f;
+            LIMIT_MIN_MAX(pid_ref, -GM6020_CURRENT_MAX_CMD, GM6020_CURRENT_MAX_CMD);
+        }
 
         // 获取最终输出
         set = (int16_t)pid_ref;

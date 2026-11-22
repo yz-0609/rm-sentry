@@ -19,6 +19,7 @@ static Gimbal_Ctrl_Cmd_s gimbal_cmd_recv;         // 来自cmd的控制信息
 static float target_pitch,target_yaw;
 
 static float yaw_speed_ff = 0; // 定义yaw电机速度前馈变量
+static float pitch_gravity_current_ff = -4000.0f; // GM6020 电流指令值，叠加在 Pitch 速度 PID 输出之后
 static float last_target_yaw;  // 用于保存上一次的目标角度
 
 
@@ -45,18 +46,18 @@ void GimbalInit()
         },
         .controller_param_init_config = {
             .angle_PID = {
-                .Kp = 1.0, // 1.0  
+                .Kp = 0.18, // 1.0
                 .Ki = 0,
                 .Kd = 0.0, // 1.2
                 .DeadBand = 0,//0.1
                 .Improve = PID_Integral_Limit | PID_Derivative_On_Measurement, //,//PID_IMPROVE_NONE//PID_Trapezoid_Intergral |
                 .IntegralLimit = 200,
 
-                .MaxOut = 400,
+                .MaxOut = 6.3,
             },
             .speed_PID = {
-                .Kp = 1400,  // 1550
-                .Ki = 45, // 45
+                .Kp = 8000,  // 1550
+                .Ki = 140000, // 45
                 .Kd = 0,
                 .Improve = PID_Integral_Limit | PID_Derivative_On_Measurement,//PID_Trapezoid_Intergral |PID_IMPROVE_NONE,// 
                 .IntegralLimit = 10000,
@@ -64,13 +65,12 @@ void GimbalInit()
             },
             .other_angle_feedback_ptr = &gimba_IMU_data->YawTotalAngle,   //YAW电机的角度反馈和速度反馈设为来自IMU
 
-            // 还需要增加角速度额外反馈指针,注意方向,ins_task.md中有c板的bodyframe坐标系说明
-            .other_speed_feedback_ptr = &gimba_IMU_data->Gyro[2],
+            .other_speed_feedback_ptr = INS_GetYawGyroFeedback(), // Z 轴，30 Hz 低通
             .speed_feedforward_ptr = &yaw_speed_ff, // 传入速度前馈指针
         },
         .controller_setting_init_config = {
             .angle_feedback_source = OTHER_FEED,
-            .speed_feedback_source = OTHER_FEED,    //编码器速度反馈
+            .speed_feedback_source = OTHER_FEED,
             // .feedforward_flag = SPEED_FEEDFORWARD,  // 启用速度前馈
             .outer_loop_type = ANGLE_LOOP,
             //.close_loop_type = SPEED_LOOP,
@@ -89,32 +89,33 @@ void GimbalInit()
         },
         .controller_param_init_config = {
             .angle_PID = {
-                .Kp = 700, //800
-                .Ki = 0,
-                .Kd = 100,//150
+                .Kp = 0.3, //800
+                .Ki = 0.5,
+                .Kd = 0,//150
                 .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
-                .IntegralLimit = 200,
-                .MaxOut = 16384,
+                .IntegralLimit = 0.5,
+                .MaxOut = 6.3,
             },
             .speed_PID = {
-                .Kp = 1700,  // 6500
-                .Ki = 55, // 
+                .Kp = 3500,  // 6500
+                .Ki = 90000,
                 .Kd = 0,   // 0
                 .Improve = PID_Trapezoid_Intergral | PID_Integral_Limit | PID_Derivative_On_Measurement,
                 .IntegralLimit = 10000,   //2500
                 .MaxOut = 16384,
             },
             .other_angle_feedback_ptr = &gimba_IMU_data->Pitch,
-            // 还需要增加角速度额外反馈指针,注意方向,ins_task.md中有c板的bodyframe坐标系说明
-            .other_speed_feedback_ptr = &gimba_IMU_data->Gyro[1],
+            .other_speed_feedback_ptr = INS_GetPitchGyroFeedback(), // Y 轴，30 Hz 低通
+            .current_feedforward_ptr = &pitch_gravity_current_ff,
         },
         .controller_setting_init_config = {
             .angle_feedback_source = OTHER_FEED,
             .speed_feedback_source = OTHER_FEED,
+            .feedforward_flag = CURRENT_FEEDFORWARD,
             .outer_loop_type = ANGLE_LOOP, // 初始化成SPEED_LOOP,让拨盘停在原地,防止拨盘上电时乱转
 
-            // .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
-            .close_loop_type = ANGLE_LOOP,
+            .close_loop_type = ANGLE_LOOP | SPEED_LOOP,
+            // .close_loop_type = ANGLE_LOOP,
 
             .motor_reverse_flag = MOTOR_DIRECTION_REVERSE,
         },
@@ -186,10 +187,6 @@ void GimbalTask()
 
 
 
-
-    // 在合适的地方添加pitch重力补偿前馈力矩
-    // 根据IMU姿态/pitch电机角度反馈计算出当前配重下的重力矩
-    // ...
 
     // 设置反馈数据,主要是imu和yaw的ecd
     gimbal_feedback_data.gimbal_imu_data = *gimba_IMU_data;

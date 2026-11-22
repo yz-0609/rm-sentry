@@ -84,6 +84,10 @@ typedef struct
  */
 attitude_t *INS_Init(void);
 
+/** 返回供云台速度环使用的 30 Hz 低通角速度地址，单位 rad/s。 */
+float *INS_GetYawGyroFeedback(void);
+float *INS_GetPitchGyroFeedback(void);
+
 /**
  * @brief 此函数放入实时系统中,以1kHz频率运行
  *        p.s. osDelay(1);

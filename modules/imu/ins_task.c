@@ -19,6 +19,7 @@
 #include "user_lib.h"
 #include "general_def.h"
 #include "master_process.h"
+#include <math.h>
 
 static INS_t INS;
 static IMU_Param_t IMU_Param;
@@ -36,7 +37,50 @@ static uint32_t INS_DWT_Count = 0;
 static float dt = 0, t = 0;
 static float RefTemp = 40; // 恒温设定温度
 
+typedef struct
+{
+    float speed_rad_s;
+    uint8_t initialized;
+} GimbalGyroFilter;
+
+static GimbalGyroFilter yaw_gyro_filter;
+static GimbalGyroFilter pitch_gyro_filter;
+static const float gimbal_gyro_filter_rc_s = 0.005305165f; // 1 / (2π × 30 Hz)
+
 static void IMU_Param_Correction(IMU_Param_t *param, float gyro[3], float accel[3]);
+
+static void GimbalGyroFilterUpdate(GimbalGyroFilter *filter, float sample_rad_s, float dt_s)
+{
+    if (!isfinite(sample_rad_s))
+    {
+        filter->speed_rad_s = sample_rad_s;
+        filter->initialized = 0;
+        return;
+    }
+
+    // 首次有效采样或间隔超过 20 ms 时，直接用当前采样建立滤波历史。
+    if (!filter->initialized || !isfinite(dt_s) || dt_s > 0.02f)
+    {
+        filter->speed_rad_s = sample_rad_s;
+        filter->initialized = 1;
+        return;
+    }
+    if (dt_s <= 0.0f)
+        return;
+
+    const float alpha = dt_s / (gimbal_gyro_filter_rc_s + dt_s);
+    filter->speed_rad_s += alpha * (sample_rad_s - filter->speed_rad_s);
+}
+
+float *INS_GetYawGyroFeedback(void)
+{
+    return &yaw_gyro_filter.speed_rad_s;
+}
+
+float *INS_GetPitchGyroFeedback(void)
+{
+    return &pitch_gyro_filter.speed_rad_s;
+}
 
 static void IMUPWMSet(uint16_t pwm)
 {
@@ -159,6 +203,8 @@ void INS_Task(void)
 
         // demo function,用于修正安装误差,可以不管,本demo暂时没用
         IMU_Param_Correction(&IMU_Param, INS.Gyro, INS.Accel);
+        GimbalGyroFilterUpdate(&yaw_gyro_filter, INS.Gyro[Z], dt);
+        GimbalGyroFilterUpdate(&pitch_gyro_filter, INS.Gyro[Y], dt);
 
         // 计算重力加速度矢量和b系的XY两轴的夹角,可用作功能扩展,本demo暂时没用
         // INS.atanxz = -atan2f(INS.Accel[X], INS.Accel[Z]) * 180 / PI;
