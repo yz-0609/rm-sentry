@@ -15,7 +15,7 @@ static SuperCapInstance *super_cap_instance = NULL; // 可以由app保存此指�
 
 static void SuperCapRxCallback(CANInstance *_instance)
 {
-    if (super_cap_instance != NULL) {
+    if (super_cap_instance != NULL && _instance->rx_len == 8) {
         // 使用新版 SDK 解析接收到的数据
         SuperCap_ParseRxData(_instance->rx_buff, &super_cap_instance->feedback);
     }

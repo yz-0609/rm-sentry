@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include "can.h"
 
+#define CAN_ERROR_TRACE_DEPTH 64
+
 // 最多能够支持的CAN设备数
 #define CAN_MX_REGISTER_CNT 16     // 这个数量取决于CAN总线的负载
 #define MX_CAN_FILTER_CNT (2 * 14) // 最多可以使用的CAN过滤器数量,目前远不会用到这么多
@@ -37,6 +39,41 @@ typedef struct
     void (*can_module_callback)(CANInstance *); // 处理接收数据的回调函数
     void *id;                                   // 拥有can实例的模块地址,用于区分不同的模块(如果有需要的话),如果不需要可以不传入
 } CAN_Init_Config_s;
+
+typedef struct
+{
+    uint32_t tick_ms;
+    uint32_t cycle_count;
+    uint32_t esr;
+    uint32_t tsr;
+    uint32_t msr;
+    uint32_t rf0r;
+    uint32_t rf1r;
+    uint32_t tx_tir[3]; // 包含待发帧的 ID、IDE、RTR、TXRQ
+    uint32_t rx_dispatched;
+} CAN_ErrorEvent;
+
+typedef struct
+{
+    uint32_t count;  // 写入总数，最新记录下标为 (count - 1) % CAN_ERROR_TRACE_DEPTH
+    uint32_t frozen; // 首次 Bus-Off 后冻结，复位 MCU 后清零
+    CAN_ErrorEvent first_event;
+    CAN_ErrorEvent events[CAN_ERROR_TRACE_DEPTH];
+} CAN_ErrorTrace;
+
+typedef struct
+{
+    uint32_t dispatched;
+    uint32_t rejected;
+    uint32_t read_failed;
+} CAN_RxStats;
+
+// 下标 0 为 CAN1，下标 1 为 CAN2。供调试器只读查看。
+extern volatile CAN_ErrorTrace g_can_error_trace[DEVICE_CAN_CNT];
+extern volatile CAN_RxStats g_can_rx_stats[DEVICE_CAN_CNT];
+
+// 必须在 HAL_CAN_IRQHandler() 清除错误状态前调用。
+void CANRecordErrorIRQ(CAN_HandleTypeDef *hcan);
 
 /**
  * @brief Register a module to CAN service,remember to call this before using a CAN device

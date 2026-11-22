@@ -17,6 +17,9 @@ static CANInstance *sender_instance; // 多电机发送时使用的caninstance(�
  */
 static void LKMotorDecode(CANInstance *_instance)
 {
+    if (_instance->rx_len != 8)
+        return;
+
     LKMotorInstance *motor = (LKMotorInstance *)_instance->id; // 通过caninstance保存的father id获取对应的motorinstance
     LKMotor_Measure_t *measure = &motor->measure;
     uint8_t *rx_buff = _instance->rx_buff;

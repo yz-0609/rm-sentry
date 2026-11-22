@@ -22,6 +22,7 @@
 #include "stm32f4xx_it.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "bsp_can.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -256,6 +257,7 @@ void DMA1_Stream2_IRQHandler(void)
 void CAN1_RX0_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN1_RX0_IRQn 0 */
+  CANRecordErrorIRQ(&hcan1); // HAL 在 RX 中断中也会清除错误标志
 
   /* USER CODE END CAN1_RX0_IRQn 0 */
   HAL_CAN_IRQHandler(&hcan1);
@@ -270,6 +272,7 @@ void CAN1_RX0_IRQHandler(void)
 void CAN1_RX1_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN1_RX1_IRQn 0 */
+  CANRecordErrorIRQ(&hcan1);
 
   /* USER CODE END CAN1_RX1_IRQn 0 */
   HAL_CAN_IRQHandler(&hcan1);
@@ -453,6 +456,7 @@ void DMA2_Stream3_IRQHandler(void)
 void CAN2_RX0_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN2_RX0_IRQn 0 */
+  CANRecordErrorIRQ(&hcan2);
 
   /* USER CODE END CAN2_RX0_IRQn 0 */
   HAL_CAN_IRQHandler(&hcan2);
@@ -467,6 +471,7 @@ void CAN2_RX0_IRQHandler(void)
 void CAN2_RX1_IRQHandler(void)
 {
   /* USER CODE BEGIN CAN2_RX1_IRQn 0 */
+  CANRecordErrorIRQ(&hcan2);
 
   /* USER CODE END CAN2_RX1_IRQn 0 */
   HAL_CAN_IRQHandler(&hcan2);
@@ -574,5 +579,16 @@ void I2C3_ER_IRQHandler(void)
 }
 
 /* USER CODE BEGIN 1 */
+void CAN1_SCE_IRQHandler(void)
+{
+  CANRecordErrorIRQ(&hcan1);
+  HAL_CAN_IRQHandler(&hcan1);
+}
+
+void CAN2_SCE_IRQHandler(void)
+{
+  CANRecordErrorIRQ(&hcan2);
+  HAL_CAN_IRQHandler(&hcan2);
+}
 
 /* USER CODE END 1 */

@@ -127,6 +127,9 @@ void HAL_CAN_MspInit(CAN_HandleTypeDef* canHandle)
     HAL_NVIC_SetPriority(CAN1_RX1_IRQn, 5, 0);
     HAL_NVIC_EnableIRQ(CAN1_RX1_IRQn);
   /* USER CODE BEGIN CAN1_MspInit 1 */
+    /* 与 RX0/RX1 同级，避免 CAN 错误记录被本路接收中断抢占。 */
+    HAL_NVIC_SetPriority(CAN1_SCE_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(CAN1_SCE_IRQn);
 
   /* USER CODE END CAN1_MspInit 1 */
   }
@@ -160,6 +163,8 @@ void HAL_CAN_MspInit(CAN_HandleTypeDef* canHandle)
     HAL_NVIC_SetPriority(CAN2_RX1_IRQn, 5, 0);
     HAL_NVIC_EnableIRQ(CAN2_RX1_IRQn);
   /* USER CODE BEGIN CAN2_MspInit 1 */
+    HAL_NVIC_SetPriority(CAN2_SCE_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(CAN2_SCE_IRQn);
 
   /* USER CODE END CAN2_MspInit 1 */
   }
@@ -171,6 +176,7 @@ void HAL_CAN_MspDeInit(CAN_HandleTypeDef* canHandle)
   if(canHandle->Instance==CAN1)
   {
   /* USER CODE BEGIN CAN1_MspDeInit 0 */
+    HAL_NVIC_DisableIRQ(CAN1_SCE_IRQn);
 
   /* USER CODE END CAN1_MspDeInit 0 */
     /* Peripheral clock disable */
@@ -195,6 +201,7 @@ void HAL_CAN_MspDeInit(CAN_HandleTypeDef* canHandle)
   else if(canHandle->Instance==CAN2)
   {
   /* USER CODE BEGIN CAN2_MspDeInit 0 */
+    HAL_NVIC_DisableIRQ(CAN2_SCE_IRQn);
 
   /* USER CODE END CAN2_MspDeInit 0 */
     /* Peripheral clock disable */

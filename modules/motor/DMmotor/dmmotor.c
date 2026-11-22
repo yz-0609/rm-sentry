@@ -34,6 +34,9 @@ static void DMMotorSetMode(DMMotor_Mode_e cmd, DMMotorInstance *motor)
 
 static void DMMotorDecode(CANInstance *motor_can)
 {
+    if (motor_can->rx_len != 8)
+        return;
+
     uint16_t tmp; // 用于暂存解析值,稍后转换成float数据,避免多次创建临时变量
     uint8_t *rxbuff = motor_can->rx_buff;
     DMMotorInstance *motor = (DMMotorInstance *)motor_can->id;

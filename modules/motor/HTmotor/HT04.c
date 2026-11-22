@@ -47,6 +47,9 @@ static float uint_to_float(int x_int, float x_min, float x_max, int bits)
  */
 static void HTMotorDecode(CANInstance *motor_can)
 {
+    if (motor_can->rx_len < 6)
+        return;
+
     uint16_t tmp; // 用于暂存解析值,稍后转换成float数据,避免多次创建临时变量
     uint8_t const *rxbuff = motor_can->rx_buff;
     HTMotorInstance *motor = (HTMotorInstance *)motor_can->id;
