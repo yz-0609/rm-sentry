@@ -171,6 +171,34 @@ void ChassisInit()
 #endif // ONE_BOARD
 }
 
+/* ---------------- 小陀螺变速(半正弦) ----------------
+ * chassis_spin_speed 由"定速"改成"峰值转速", 实际转速按"已自转角度"调制:
+ *     [0, SPIN_SLOW_DEG)    恒速慢转 = SPIN_SLOW_RATIO * 峰值   <-- 视觉停滞段
+ *     [SPIN_SLOW_DEG, 360)  半正弦: 慢段转速 -> 峰值 -> 慢段转速  <-- 快扫段
+ * 相位取 offset_angle(云台相对底盘的偏航角): 底盘自转一圈它正好扫过 360°,
+ * 因此不需要累加器、不会漂, 也不用改 robot_cmd.c。
+ * 调参: SPIN_SLOW_DEG 决定"慢的那段转过多大角度"(视觉主旋钮, 0~360),
+ *       SPIN_SLOW_RATIO 决定"慢到多少"(0~1), 两者别同时压太狠。
+ * 注意: 相位依赖云台 gyro 稳向(RunSpinMode 已设 GIMBAL_GYRO_MODE);
+ *       若云台改为跟随底盘, offset_angle 不再扫动, 需改成内部累加相位。
+ */
+#define SPIN_SLOW_RATIO 0.2f  // 慢段转速 / 峰值转速, 越小越"停"
+#define SPIN_SLOW_DEG   125.0f // 慢段占一圈的角度, 必须在 (0, 360) 之间
+
+/**
+ * @brief 小陀螺变速: 按"已自转角度"给出转速系数(相位锁在角度上而非时间上)
+ * @param deg 底盘相对角度(度), 任意范围均可
+ */
+static float SpinSpeedFactor(float deg)
+{
+    float p = deg;
+    while (p >= 360.0f) p -= 360.0f;
+    while (p < 0.0f) p += 360.0f;
+    if (p < SPIN_SLOW_DEG) return SPIN_SLOW_RATIO;            // 慢段: 恒速
+    float u = (p - SPIN_SLOW_DEG) / (360.0f - SPIN_SLOW_DEG); // 快段 0~1
+    return SPIN_SLOW_RATIO + (1.0f - SPIN_SLOW_RATIO) * arm_sin_f32(3.14159265f * u);
+}
+
 #define LF_CENTER ((HALF_TRACK_WIDTH + CENTER_GIMBAL_OFFSET_X + HALF_WHEEL_BASE - CENTER_GIMBAL_OFFSET_Y) * DEGREE_2_RAD)
 #define RF_CENTER ((HALF_TRACK_WIDTH - CENTER_GIMBAL_OFFSET_X + HALF_WHEEL_BASE - CENTER_GIMBAL_OFFSET_Y) * DEGREE_2_RAD)
 #define LB_CENTER ((HALF_TRACK_WIDTH + CENTER_GIMBAL_OFFSET_X + HALF_WHEEL_BASE + CENTER_GIMBAL_OFFSET_Y) * DEGREE_2_RAD)
@@ -309,8 +337,9 @@ void ChassisTask()
     case CHASSIS_FOLLOW_GIMBAL_YAW: // 跟随云台,不单独设置pid,以误差角度平方为速度输出
         chassis_cmd_recv.wz = 0.15 *chassis_cmd_recv.offset_angle ;//+ 0.00f * chassis_cmd_recv.offset_angle * abs(chassis_cmd_recv.offset_angle);
         break;
-    case CHASSIS_ROTATE: // 自旋,同时保持全向机动;当前wz维持定值,后续增加不规则的变速策略
-        chassis_cmd_recv.wz=chassis_cmd_recv.chassis_spin_speed;
+    case CHASSIS_ROTATE: // 自旋,同时保持全向机动;半正弦变速:慢转段保证视觉停滞,快扫段保证威胁
+        /* offset_angle(云台相对底盘偏航角)自转一圈正好扫 360°,直接当相位,无需累加 */
+        chassis_cmd_recv.wz = chassis_cmd_recv.chassis_spin_speed * SpinSpeedFactor(-chassis_cmd_recv.offset_angle);
         // chassis_cmd_recv.wz = 12.0f;
         break;
     default:

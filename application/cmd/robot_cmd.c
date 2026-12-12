@@ -287,7 +287,8 @@ static void sentry_patrol(float init_pitch, float init_yaw)
         is_init = 1;
     }
 
-    pitch_target += pitch_dir * PITCH_STEP;
+    // pitch_target += pitch_dir * PITCH_STEP;
+    pitch_target=0;
     if (pitch_target >= PITCH_MAX)
     {
         pitch_target = PITCH_MAX;
@@ -298,10 +299,11 @@ static void sentry_patrol(float init_pitch, float init_yaw)
         pitch_target = PITCH_MIN;
         pitch_dir = 1;
     }
-    if(refer_CMD_data->GameRobotState.current_HP!=0)
-    {
-        yaw_target+=0.4f;
-    }
+    // if(refer_CMD_data->GameRobotState.current_HP!=0)
+    // {
+    //     yaw_target+=0.4f;
+    // }
+    yaw_target=0;
     gimbal_cmd_send.pitch = pitch_target;
     gimbal_cmd_send.yaw = yaw_target;
 
@@ -521,7 +523,8 @@ static void RunCompetitionMode(uint8_t vision_cmd_online)
     }
 
     //设置模式
-    shoot_cmd_send.shoot_mode = SHOOT_ON;
+    // shoot_cmd_send.shoot_mode = SHOOT_ON;
+    shoot_cmd_send.shoot_mode = SHOOT_OFF;
     chassis_cmd_send.chassis_mode = CHASSIS_ROTATE;
     chassis_cmd_send.mode = 1; //导航模式
     gimbal_cmd_send.gimbal_mode = GIMBAL_GYRO_MODE;
@@ -542,44 +545,44 @@ static void RunCompetitionMode(uint8_t vision_cmd_online)
         sentry_patrol(Sentry_Init_Pitch, Sentry_Init_Yaw); //哨兵巡查，传入初始pitch和yaw
     }
 
-    if (gimbal_cmd_send.pitch >= 25.0f)
+    if (gimbal_cmd_send.pitch >= 10.0f)
     {
-        gimbal_cmd_send.pitch = 25.0f;
+        gimbal_cmd_send.pitch = 10.0f;
     }
-    if (gimbal_cmd_send.pitch <= -35.0f)
+    if (gimbal_cmd_send.pitch <= -10.0f)
     {
-        gimbal_cmd_send.pitch = -35.0f;
+        gimbal_cmd_send.pitch = -10.0f;
     }
 
     //底盘
     chassis_cmd_send.vy = 1400.0f * (float)vision_recv_data->cmd.data.speed_vector.vy;    //1300
     chassis_cmd_send.vx = -1400.0f * (float)vision_recv_data->cmd.data.speed_vector.vx;
-    chassis_cmd_send.chassis_spin_speed = 2 * (float)vision_recv_data->cmd.data.speed_vector.wz;
-    // chassis_cmd_send.chassis_spin_speed = 0.0f;
+    // chassis_cmd_send.chassis_spin_speed = 2 * (float)vision_recv_data->cmd.data.speed_vector.wz;
+    chassis_cmd_send.chassis_spin_speed = 0.0f;
 
     // chassis_cmd_send.chassis_spin_speed = 10.0f;
 
     //发射机构
 
-    //摩擦轮
-    if (vision_recv_data->cmd.data.shoot.fric_on)
-    {
-        shoot_cmd_send.friction_mode = FRICTION_ON;
-    }
-    else
-    {
-        shoot_cmd_send.friction_mode = FRICTION_OFF;
-    }
+    // //摩擦轮
+    // if (vision_recv_data->cmd.data.shoot.fric_on)
+    // {
+    //     shoot_cmd_send.friction_mode = FRICTION_ON;
+    // }
+    // else
+    // {
+    //     shoot_cmd_send.friction_mode = FRICTION_OFF;
+    // }
 
-    //拨蛋轮
-    if (vision_recv_data->cmd.data.shoot.fire)
-    {
-        shoot_cmd_send.load_mode = LOAD_BURSTFIRE;
-    }
-    else
-    {
-        shoot_cmd_send.load_mode = LOAD_STOP;
-    }
+    // //拨蛋轮
+    // if (vision_recv_data->cmd.data.shoot.fire)
+    // {
+    //     shoot_cmd_send.load_mode = LOAD_BURSTFIRE;
+    // }
+    // else
+    // {
+    //     shoot_cmd_send.load_mode = LOAD_STOP;
+    // }
 }
 
 //-----------云台打弹模式------------//
@@ -617,13 +620,13 @@ static void RunGimbalFireMode(uint8_t vision_cmd_online)
         sentry_patrol(Sentry_Init_Pitch, Sentry_Init_Yaw); //哨兵巡查，传入初始pitch和yaw
     }
 
-    if (gimbal_cmd_send.pitch >= 35.0f)
+    if (gimbal_cmd_send.pitch >= 10.0f)
     {
-        gimbal_cmd_send.pitch = 35.0f;
+        gimbal_cmd_send.pitch = 10.0f;
     }
-    if (gimbal_cmd_send.pitch <= -35.0f)
+    if (gimbal_cmd_send.pitch <= -10.0f)
     {
-        gimbal_cmd_send.pitch = -35.0f;
+        gimbal_cmd_send.pitch = -10.0f;
     }
 
     // chassis_cmd_send.chassis_spin_speed = 10.0f;
@@ -667,13 +670,13 @@ static void RunMoveMode(void)
     gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
     gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
 
-    if (gimbal_cmd_send.pitch >= 25.0f)
+    if (gimbal_cmd_send.pitch >= 10.0f)
     {
-        gimbal_cmd_send.pitch = 25.0f;
+        gimbal_cmd_send.pitch = 10.0f;
     }
-    if (gimbal_cmd_send.pitch <= -25.0f)
+    if (gimbal_cmd_send.pitch <= -10.0f)
     {
-        gimbal_cmd_send.pitch = -25.0f;
+        gimbal_cmd_send.pitch = -10.0f;
     }
 
 }
@@ -687,7 +690,7 @@ static void RunSpinMode(void)
     gimbal_cmd_send.gimbal_mode = GIMBAL_GYRO_MODE;
     chassis_cmd_send.chassis_mode = CHASSIS_ROTATE;
     shoot_cmd_send.shoot_mode = SHOOT_OFF;
-    chassis_cmd_send.chassis_spin_speed = 14.0f;
+    chassis_cmd_send.chassis_spin_speed = 25.0f;
     chassis_cmd_send.mode = 2;
 
     chassis_cmd_send.vy = 7.0f * (float)rc_data[TEMP].rc.rocker_r_;
@@ -695,13 +698,13 @@ static void RunSpinMode(void)
     gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
     gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
 
-    if (gimbal_cmd_send.pitch >= 25.0f)
+    if (gimbal_cmd_send.pitch >= 10.0f)
     {
-        gimbal_cmd_send.pitch = 25.0f;
+        gimbal_cmd_send.pitch = 10.0f;
     }
-    if (gimbal_cmd_send.pitch <= -25.0f)
+    if (gimbal_cmd_send.pitch <= -10.0f)
     {
-        gimbal_cmd_send.pitch = -25.0f;
+        gimbal_cmd_send.pitch = -10.0f;
     }
 
 }
@@ -724,13 +727,13 @@ static void RunFrictionOnlyMode(void)
     gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
     gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
 
-    if (gimbal_cmd_send.pitch >= 25.0f)
+    if (gimbal_cmd_send.pitch >= 10.0f)
     {
-        gimbal_cmd_send.pitch = 25.0f;
+        gimbal_cmd_send.pitch = 10.0f;
     }
-    if (gimbal_cmd_send.pitch <= -25.0f)
+    if (gimbal_cmd_send.pitch <= -10.0f)
     {
-        gimbal_cmd_send.pitch = -25.0f;
+        gimbal_cmd_send.pitch = -10.0f;
     }
 
 }
@@ -753,13 +756,13 @@ static void RunFireMode(void)
     gimbal_cmd_send.yaw += 0.0008f * (float)rc_data[TEMP].rc.rocker_l_;
     gimbal_cmd_send.pitch += 0.002f * (float)rc_data[TEMP].rc.rocker_l1; //1
 
-    if (gimbal_cmd_send.pitch >= 25.0f)
+    if (gimbal_cmd_send.pitch >= 10.0f)
     {
-        gimbal_cmd_send.pitch = 25.0f;
+        gimbal_cmd_send.pitch = 10.0f;
     }
-    if (gimbal_cmd_send.pitch <= -25.0f)
+    if (gimbal_cmd_send.pitch <= -10.0f)
     {
-        gimbal_cmd_send.pitch = -25.0f;
+        gimbal_cmd_send.pitch = -10.0f;
     }
 
 }
